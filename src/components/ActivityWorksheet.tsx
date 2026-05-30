@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { BookOpen, UserCheck, Flame, HeartHandshake, Eye, Download, Save, CheckCircle, RefreshCw, AlertCircle } from "lucide-react";
+import { BookOpen, UserCheck, Flame, HeartHandshake, Eye, Download, Save, CheckCircle, RefreshCw, AlertCircle, Sparkles, Copy, Check } from "lucide-react";
 import { WorksheetData, DiscussionData } from "../types";
 
 interface ActivityWorksheetProps {
@@ -42,6 +42,103 @@ export default function ActivityWorksheet({ onComplete, isCompleted }: ActivityW
 
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [submitted, setSubmitted] = useState<boolean>(false);
+
+  // AI 소감문 생성기 전용 상태 구성
+  const [aiKeywords, setAiKeywords] = useState<string>("");
+  const [aiTone, setAiTone] = useState<"middle" | "high" | "emotion">("middle");
+  const [aiLength, setAiLength] = useState<"short" | "standard" | "long">("standard");
+  const [aiFocus, setAiFocus] = useState<"history" | "geography" | "peace">("history");
+  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [generatedEssay, setGeneratedEssay] = useState<string>("");
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<boolean>(false);
+  const [loadingStep, setLoadingStep] = useState<number>(0);
+
+  const RECOMMEND_KEYWORDS = [
+    "세종실록지리지",
+    "태정관지령",
+    "실효적 지배",
+    "지리적 인접성",
+    "평화 상생",
+    "미래 세대 교류",
+    "역사적 주권 증거",
+    "신한일어업협정",
+    "안용복",
+    "지리적 사실",
+    "해양 생태계 보호",
+    "동해의 보배"
+  ];
+
+  const LOADING_MESSAGES = [
+    "역사적 1차 사료(세종실록지리지, 태정관지령 등)를 고증 대조하는 중입니다...",
+    "지리적 당위성과 맑은 날의 육안 관측 물리적 사실을 융합하는 중입니다...",
+    "체계적인 [서론-본론-결론] 소감문 구조를 입안하고 배치하는 중입니다...",
+    "비방을 버리고 청소년으로서의 긍지 높은 미래 평화 우호 지표를 가다듬는 중입니다..."
+  ];
+
+  const handleAddRecommendKeyword = (kw: string) => {
+    if (!aiKeywords.trim()) {
+      setAiKeywords(kw);
+    } else {
+      const arr = aiKeywords.split(",").map(k => k.trim()).filter(Boolean);
+      if (!arr.includes(kw)) {
+        setAiKeywords([...arr, kw].join(", "));
+      }
+    }
+  };
+
+  const generateAiEssay = async () => {
+    if (!aiKeywords.trim()) {
+      setAiError("소감문을 자동으로 만들기 위해 키워드를 하나 이상 입력해 주세요.");
+      return;
+    }
+    setIsGenerating(true);
+    setAiError(null);
+    setGeneratedEssay("");
+    
+    let step = 0;
+    setLoadingStep(0);
+    const interval = setInterval(() => {
+      step = (step + 1) % 4;
+      setLoadingStep(step);
+    }, 1500);
+
+    try {
+      const response = await fetch("/api/generate-essay", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          keywords: aiKeywords,
+          tone: aiTone,
+          length: aiLength,
+          focus: aiFocus,
+        }),
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || "서버 통신 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+      }
+
+      const data = await response.json();
+      setGeneratedEssay(data.essay);
+    } catch (error: any) {
+      console.error("AI 소감문 생성 오류:", error);
+      setAiError(error.message || "소감문 생성 중 예기치 않은 서버 수준의 오류가 발생했습니다.");
+    } finally {
+      clearInterval(interval);
+      setIsGenerating(false);
+    }
+  };
+
+  const handleCopyEssay = () => {
+    if (!generatedEssay) return;
+    navigator.clipboard.writeText(generatedEssay);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   // 로컬 스토리지로부터 복원해 오기
   useEffect(() => {
@@ -292,6 +389,219 @@ export default function ActivityWorksheet({ onComplete, isCompleted }: ActivityW
           </div>
         </div>
 
+        {/* 임시 구분 단락: ✨ AI 독도 탐구 소감문 자동 Generator */}
+        <div className="bg-gradient-to-br from-indigo-50/20 via-white to-blue-50/20 rounded-3xl border border-blue-150 p-6 sm:p-8 space-y-6 shadow-md shadow-blue-500/5 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-full -mr-6 -mt-6 blur-lg"></div>
+          <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-500/5 rounded-full -ml-8 -mb-8 blur-xl"></div>
+          
+          <div className="relative border-b border-slate-100 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-indigo-50 text-indigo-700 rounded-full text-[11px] font-bold border border-indigo-200">
+                  <Sparkles className="w-3 h-3 text-indigo-600 animate-pulse" />
+                  AI 학술 작문 어시스턴트
+                </span>
+                <h3 className="text-xl font-black text-slate-850 flex items-center gap-2">
+                  <Sparkles className="w-5.5 h-5.5 text-indigo-600" />
+                  AI 독도 탐구 소감문 자동 작성 및 성찰기
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed font-medium font-sans">
+                  수업 중 느낀 역사나 감상을 대표하는 키워드를 입력해 보세요. 사실 기반의 고증과 울림 있는 평화 소감문이 입체적으로 완성됩니다.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-5 relative">
+            {/* 키워드 입력 */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
+                나만의 탐구 핵심 키워드 (쉼표로 구분하여 여러 개 작성 가능)
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="예: 태정관지령, 세종실록지리지, 평화의 섬, 미래 세대 우호"
+                  value={aiKeywords}
+                  onChange={(e) => setAiKeywords(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-800 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 shadow-inner block"
+                />
+              </div>
+
+              {/* 추천 태그 리스트 */}
+              <div className="space-y-1.5 pt-1.5">
+                <span className="text-[11px] font-bold text-slate-400 block">추천 키워드 클릭 매칭:</span>
+                <div className="flex flex-wrap gap-1.5 font-sans">
+                  {RECOMMEND_KEYWORDS.map((kw, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => handleAddRecommendKeyword(kw)}
+                      className="px-2.5 py-1 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 text-[11px] text-slate-600 border border-slate-200 rounded-lg font-semibold transition-all cursor-pointer select-none"
+                    >
+                      +{kw}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 3단 선택 요소 그리드 */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+              {/* 소감문 어조 */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-500 block">
+                  소감 성향 및 연령 수준
+                </label>
+                <select
+                  value={aiTone}
+                  onChange={(e) => setAiTone(e.target.value as any)}
+                  className="w-full bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/10 cursor-pointer"
+                >
+                  <option value="middle">중학생용 (성찰과 평이한 서술)</option>
+                  <option value="high">고등학생용 (체계적·논리적 고증)</option>
+                  <option value="emotion">감동/성찰형 (따뜻함과 역사 애정)</option>
+                </select>
+              </div>
+
+              {/* 핵심 탐구 초점 */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-500 block">
+                  역사지리 탐구 중점
+                </label>
+                <select
+                  value={aiFocus}
+                  onChange={(e) => setAiFocus(e.target.value as any)}
+                  className="w-full bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/10 cursor-pointer"
+                >
+                  <option value="history">역사 사료 및 실증 고증</option>
+                  <option value="geography">지리적 물리권과 자연 환경</option>
+                  <option value="peace">한·일 상생 미래와 평화 협력</option>
+                </select>
+              </div>
+
+              {/* 희망 분량 */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-500 block">
+                  원하는 작성 분량
+                </label>
+                <select
+                  value={aiLength}
+                  onChange={(e) => setAiLength(e.target.value as any)}
+                  className="w-full bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/10 cursor-pointer"
+                >
+                  <option value="short">짧게 (약 300자 내외 요약)</option>
+                  <option value="standard">보통 (약 500자 내외 표준)</option>
+                  <option value="long">자세히 (약 800자 이상 학술록)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* 에러 메시지 */}
+            {aiError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-850 p-3.5 rounded-xl text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-800 shrink-0" />
+                <span>{aiError}</span>
+              </div>
+            )}
+
+            {/* 작동 버튼 */}
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                disabled={isGenerating}
+                onClick={generateAiEssay}
+                className={`px-6 py-3 text-sm font-black rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer ${
+                  isGenerating 
+                    ? "bg-slate-300 text-slate-500 shadow-none cursor-not-allowed" 
+                    : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-blue-500/25 active:scale-98"
+                }`}
+              >
+                {isGenerating ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>작성 문장 다듬는 중...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4.5 h-4.5 animate-pulse" />
+                    <span>소감문 자동 생성하기</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* 생성된 소감문 영역 */}
+            {isGenerating && (
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-4">
+                <div className="flex justify-center">
+                  <div className="animate-spin rounded-full h-8 w-8 border-4 border-t-blue-500 border-r-indigo-500 border-indigo-200"></div>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-xs text-blue-400 font-black tracking-widest uppercase font-mono">AI Writing Engine Active</p>
+                  <p className="text-sm font-bold text-white transition-all duration-300 font-sans">
+                    {LOADING_MESSAGES[loadingStep]}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {generatedEssay && !isGenerating && (
+              <div className="bg-amber-50/45 rounded-2xl border border-amber-200/80 p-6 sm:p-8 space-y-5 relative animate-fade-in shadow-inner">
+                <div className="absolute top-4 right-4 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyEssay}
+                    className="p-2 bg-white rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-all shadow-sm flex items-center gap-1.5 text-xs font-bold cursor-pointer"
+                    title="소감문 복사하기"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="text-emerald-700 text-[10px]">복사 완료</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-slate-500" />
+                        <span className="text-xs text-slate-600">복사</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm("이 AI 소감문을 아래 '배움 마무리 토론'의 질문 성찰 응답(Q3)에 연동해 자동으로 옮겨 적으시겠습니까?")) {
+                        setDiscussions(prev => ({
+                          ...prev,
+                          q3: generatedEssay
+                        }));
+                        const el = document.getElementById("q3-label-parent");
+                        if (el) {
+                          el.scrollIntoView({ behavior: 'smooth' });
+                        }
+                      }
+                    }}
+                    className="p-2 bg-indigo-50 hover:bg-indigo-100/80 border border-indigo-200/60 text-indigo-700 rounded-lg transition-all shadow-sm flex items-center gap-1.5 text-xs font-extrabold cursor-pointer animate-pulse"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>성찰 질문 Q3에 채우기</span>
+                  </button>
+                </div>
+
+                <div className="space-y-4">
+                  <span className="inline-flex text-[10px] bg-amber-100 text-amber-900 border border-amber-250 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
+                    완성된 성찰 기록장
+                  </span>
+                  <div className="text-slate-850 leading-relaxed text-sm font-semibold whitespace-pre-wrap font-sans pr-12">
+                    {generatedEssay}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* 2차: 토론 및 성찰 질문 리스트 워크북 */}
         <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-6 shadow-sm">
           <div className="border-b border-slate-100 pb-3">
@@ -337,7 +647,7 @@ export default function ActivityWorksheet({ onComplete, isCompleted }: ActivityW
           </div>
 
           {/* 질문 3 */}
-          <div className="space-y-2 bg-slate-50 p-5 rounded-2xl border border-slate-200">
+          <div id="q3-label-parent" className="space-y-2 bg-slate-50 p-5 rounded-2xl border border-slate-200 transition-all duration-500 focus-within:ring-2 focus-within:ring-indigo-500/10">
             <h4 className="text-xs sm:text-sm font-extrabold text-slate-800 leading-normal">
               Q3. 독도 갈등을 양국 미래 세대의 우방 관계 속에서 영외 평화적으로 조율하고 상생 해결하기 위해, 한일 청소년 역사 문화 소통 캠프나 한일 학술 공동 번영 연구 교류 활성화가 왜 우리의 주권 수호 원칙에 합당한지 본인의 지적 논리를 세워 봅시다.
             </h4>
